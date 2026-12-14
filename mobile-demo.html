@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fimura Cafe — Mobile Web</title>
+  <style>
+    :root {
+      --bg: #ECE4D8;
+      --surface: #F6F1E9;
+      --surface-alt: #FBF8F3;
+      --ink: #1F1814;
+      --muted: #625349;
+      --line: rgba(31, 24, 20, 0.11);
+      --accent: #9E5434;
+      --accent-dark: #7D3E23;
+      --green-bg: #E1F2E8; --green-ink: #18643E;
+      --amber-bg: #F8ECD6; --amber-ink: #945B13;
+      --blue-bg: #E2EEF9;  --blue-ink: #175996;
+      --red-bg: #F9E3E3;   --red-ink: #A62B2B;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      padding-bottom: 92px;
+      overflow-x: hidden;
+    }
+    .serif { font-family: Georgia, "Times New Roman", serif; }
+
+    /* OPENING SPLASH */
+    .splash {
+      position: fixed; inset: 0; z-index: 120;
+      background: #231711; color: #F6F1E9;
+      display: grid; place-items: center; text-align: center;
+      transition: transform 0.75s cubic-bezier(.76,0,.24,1), opacity 0.6s ease;
+    }
+    .splash.done { transform: translateY(-102%); opacity: 0; pointer-events: none; }
+    .splash-mark {
+      width: 60px; height: 60px; margin: 0 auto 10px; border-radius: 50%;
+      border: 1.5px solid #D9B38C; display: grid; place-items: center; font-size: 26px;
+    }
+
+    /* FALLING COFFEE BEANS CANVAS */
+    #coffee-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 20;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(236, 228, 216, 0.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 50%; border: 1.4px solid var(--ink);
+      display: grid; place-items: center; font-size: 13px;
+    }
+
+    .wrap { max-width: 520px; margin: 0 auto; padding: 16px; }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 15px; border-radius: 999px; border: 1px solid var(--ink);
+      background: transparent; color: var(--ink); font-size: 12px; font-weight: 700;
+      letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer;
+    }
+    .btn-solid { background: var(--ink); color: #FAF6F0; }
+    .btn-accent { background: var(--accent); border-color: var(--accent); color: #FAF6F0; }
+    .btn-danger { border-color: var(--red-ink); color: var(--red-ink); }
+    .btn-sm { padding: 6px 12px; font-size: 11px; }
+    .btn-full { width: 100%; padding: 12px; }
+
+    /* HERO MOBILE CARD */
+    .hero-card {
+      position: relative; border-radius: 22px; overflow: hidden;
+      background: linear-gradient(155deg, #2E1D14 0%, #4C2F1E 55%, #7C4428 100%);
+      color: #FAF6F0; padding: 24px 20px;
+      box-shadow: 0 20px 44px rgba(35, 22, 14, 0.22);
+    }
+    .hero-card.wiggle { animation: wiggleAnim 0.55s ease both; }
+    @keyframes wiggleAnim {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(-2.2deg) scale(1.015); }
+      45% { transform: rotate(2.2deg) scale(1.02); }
+      70% { transform: rotate(-1.2deg); }
+    }
+    .eyebrow {
+      font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase;
+      color: #E4C3A3; font-weight: 700;
+    }
+    .hero-title { font-size: 38px; line-height: 0.98; margin: 8px 0 10px; }
+    .hero-desc { font-size: 13px; color: #E8DDD2; margin-bottom: 16px; }
+    .hero-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* SECTION HEAD */
+    .sec { display: none; }
+    .sec.active { display: block; animation: fadeIn 0.28s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    .sec-title { font-size: 26px; margin: 6px 0 4px; }
+    .sec-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+
+    /* CATEGORY STRIP */
+    .cat-strip {
+      display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin: 14px 0;
+      scrollbar-width: none;
+    }
+    .cat-strip::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600;
+      white-space: nowrap; cursor: pointer;
+    }
+    .chip.active { background: var(--ink); color: #FAF6F0; border-color: var(--ink); }
+
+    /* MENU CARDS (MOBILE 2-COL / COMPACT) */
+    .menu-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .m-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+      padding: 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    }
+    .m-img {
+      width: 100%; height: 112px; border-radius: 11px; overflow: hidden;
+      background: linear-gradient(135deg, #DFD1C2, #CBB7A2);
+    }
+    .m-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .m-cat { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+    .m-name { font-size: 14px; font-weight: 700; line-height: 1.25; margin-top: 2px; }
+    .m-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+    .m-price { font-size: 12.5px; font-weight: 700; }
+    .qty-mini { display: inline-flex; align-items: center; gap: 6px; background: var(--bg); border-radius: 999px; padding: 2px 5px; }
+    .qty-mini button { width: 22px; height: 22px; border-radius: 50%; border: none; background: var(--ink); color: #FFF; font-weight: 700; }
+
+    /* PANELS & FORMS */
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
+    .field label { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+    .field input, .field select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(31,24,20,0.18);
+      background: var(--surface-alt); color: var(--ink); font-size: 14px; outline: none;
+    }
+
+    .badge { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+    .b-green { background: var(--green-bg); color: var(--green-ink); }
+    .b-amber { background: var(--amber-bg); color: var(--amber-ink); }
+    .b-blue  { background: var(--blue-bg);  color: var(--blue-ink); }
+    .b-red   { background: var(--red-bg);   color: var(--red-ink); }
+    .b-muted { background: #E4DCD1; color: var(--muted); }
+
+    .table-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .t-tile { background: var(--surface-alt); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-size: 12px; }
+
+    .stepper { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; }
+    .step { padding: 8px; border-radius: 10px; font-size: 11.5px; border: 1px solid var(--line); background: var(--surface-alt); color: var(--muted); }
+    .step.done { background: var(--green-bg); border-color: #238654; color: var(--green-ink); }
+    .step.active { background: #F4E3D7; border-color: var(--accent); color: var(--accent-dark); font-weight: 700; }
+
+    /* FLOATING CART PILL */
+    .float-cart {
+      position: fixed; left: 12px; right: 12px; bottom: 68px; max-width: 496px; margin: 0 auto;
+      background: var(--accent); color: #FAF6F0; padding: 11px 16px; border-radius: 999px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; font-weight: 700; box-shadow: 0 12px 28px rgba(125, 62, 35, 0.35);
+      z-index: 42; cursor: pointer;
+    }
+    .float-cart.hidden { display: none; }
+
+    /* APP-STYLE BOTTOM NAV BAR */
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+      background: rgba(31, 24, 20, 0.96); backdrop-filter: blur(12px);
+      display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 6px 10px;
+    }
+    .bn-btn {
+      border: none; background: transparent; color: #CBBCAE;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 10.5px; font-weight: 600; padding: 6px 2px; border-radius: 10px; cursor: pointer;
+    }
+    .bn-btn.active { color: #FAF6F0; background: var(--accent); }
+
+    /* MODAL / DRAWER FOR CART & BILL */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 70; background: rgba(25,17,12,0.55);
+      backdrop-filter: blur(4px); display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-bg.open { display: flex; }
+    .sheet {
+      width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
+      background: var(--surface); border-radius: 22px 22px 0 0; padding: 20px 18px 28px;
+    }
+
+    /* THERMAL BILL INSIDE MODAL */
+    .bill-box {
+      font-family: "Courier New", Courier, monospace;
+      background: #FFFFFF; color: #1F1814; padding: 18px; border-radius: 8px;
+      font-size: 12px; line-height: 1.5; border: 1px solid var(--line);
+    }
+    .bill-dash { border: none; border-top: 1px dashed #8B7D72; margin: 8px 0; }
+    .bill-row { display: flex; justify-content: space-between; gap: 8px; }
+
+    .toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      z-index: 90; background: var(--ink); color: #FAF6F0;
+      padding: 10px 16px; border-radius: 999px; font-size: 12.5px; display: none; white-space: nowrap;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <!-- OPENING SPLASH -->
+  <div class="splash" id="splash">
+    <div>
+      <div class="splash-mark serif">F</div>
+      <div class="serif" style="font-size:26px;">Fimura Cafe</div>
+      <div style="font-size:11px; letter-spacing:0.18em; color:#C7B29E; margin-top:4px;">SEDUH HARI INI</div>
+    </div>
+  </div>
+
+  <!-- FALLING COFFEE BEANS CANVAS -->
+  <canvas id="coffee-canvas"></canvas>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark serif">F</span>
+      <span class="serif">fimura cafe</span>
+    </div>
+    <button class="btn btn-sm btn-solid" id="btn-top-cart">Keranjang (<span id="top-cart-cnt">0</span>)</button>
+  </header>
+
+  <main class="wrap">
+    <!-- TAB 1: MENU & HERO -->
+    <section id="sec-menu" class="sec active">
+      <div class="hero-card" id="hero-card">
+        <span class="eyebrow">Specialty Coffee &amp; Kitchen</span>
+        <h1 class="hero-title serif">SEDUH<br/>HARI INI.</h1>
+        <p class="hero-desc">Pesan kopi &amp; makanan hangat langsung dari HP tanpa login, atau reservasi meja sebelum tiba.</p>
+        <div class="hero-btns">
+          <button class="btn btn-accent btn-sm" id="btn-shake">Goyang Seduh &#10024;</button>
+          <button class="btn btn-sm" style="border-color:#FAF6F0; color:#FAF6F0;" onclick="goTab('sec-reservasi')">Reservasi Meja</button>
+        </div>
+      </div>
+
+      <div id="preorder-pill" style="display:none; margin-top:12px; background:var(--ink); color:#FAF6F0; padding:10px 14px; border-radius:12px; font-size:12px; justify-content:space-between; align-items:center;">
+        <span>Pre-Order aktif: <strong id="po-code"></strong></span>
+        <button onclick="state.linkedRes=''; renderAll();" style="border:none; background:none; color:#E4C3A3; font-weight:700;">Lepas</button>
+      </div>
+
+      <div class="cat-strip" id="cat-strip"></div>
+      <div class="menu-list" id="menu-list"></div>
+    </section>
+
+    <!-- TAB 2: RESERVASI -->
+    <section id="sec-reservasi" class="sec">
+      <h2 class="sec-title serif">Reservasi Meja</h2>
+      <p class="sec-sub">Isi jadwal kedatangan untuk mendapatkan kode reservasi meja.</p>
+
+      <form class="panel" id="form-res">
+        <div class="field"><label>Nama Lengkap</label><input name="name" required placeholder="Nama Anda" /></div>
+        <div class="field"><label>No. WhatsApp</label><input name="phone" required placeholder="0812-xxxx-xxxx" /></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="field"><label>Tanggal</label><input name="date" type="date" id="res-date" required /></div>
+          <div class="field"><label>Jam</label><input name="time" type="time" value="18:30" required /></div>
+        </div>
+        <div class="field"><label>Jumlah Orang</label><input name="guests" type="number" min="1" max="15" value="4" required /></div>
+        <div class="field"><label>Catatan</label><input name="note" placeholder="Dekat jendela / colokan" /></div>
+        <button type="submit" class="btn btn-solid btn-full">Ajukan Reservasi Meja</button>
+      </form>
+
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong class="serif" style="font-size:18px;">Status Meja Saat Ini</strong>
+          <span class="badge b-green" id="free-tbl-badge">4 Kosong</span>
+        </div>
+        <div class="table-grid" id="tbl-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LACAK PESANAN & RESERVASI -->
+    <section id="sec-lacak" class="sec">
+      <h2 class="sec-title serif">Lacak Status</h2>
+      <p class="sec-sub">Pantau status reservasi meja atau pesanan Anda secara langsung.</p>
+
+      <div class="panel">
+        <strong class="serif" style="font-size:18px;">Lacak Reservasi</strong>
+        <div style="display:flex; gap:6px; margin:8px 0;">
+          <input id="q-res" value="RSV-001" style="flex:1; padding:9px 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface-alt);" />
+          <button class="btn btn-solid btn-sm" onclick="renderTrack()">Cari</button>
+        </div>
+        <div id="res-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
+        <div id="res-result"></div>
+      </div>
+
+      <div class="panel">
+        <strong class="serif" style="font-size:18px;">Lacak Pesanan &amp; Bill</strong>
+        <div style="display:flex; gap:6px; margin:8px 0;">
+          <input id="q-ord" value="ORD-102" style="flex:1; padding:9px 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface-alt);" />
+          <button class="btn btn-solid btn-sm" onclick="renderTrack()">Cari</button>
+        </div>
+        <div id="ord-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
+        <div id="ord-result"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PENGELOLA (LOGIN ADMIN / KASIR) -->
+    <section id="sec-admin" class="sec"></section>
+  </main>
+
+  <!-- FLOATING CART BAR -->
+  <div class="float-cart hidden" id="float-cart">
+    <span id="fc-left">0 item</span>
+    <span id="fc-right">Checkout &rarr;</span>
+  </div>
+
+  <!-- BOTTOM APP NAVIGATION -->
+  <nav class="bottom-nav">
+    <button class="bn-btn active" data-tab="sec-menu"><span>☕</span>Menu</button>
+    <button class="bn-btn" data-tab="sec-reservasi"><span>🪑</span>Reservasi</button>
+    <button class="bn-btn" data-tab="sec-lacak"><span>📍</span>Lacak</button>
+    <button class="bn-btn" id="bn-cart"><span>🛍️</span>Keranjang</button>
+    <button class="bn-btn" data-tab="sec-admin"><span>👤</span>Pengelola</button>
+  </nav>
+
+  <!-- CART & CHECKOUT BOTTOM SHEET -->
+  <div class="modal-bg" id="cart-modal">
+    <div class="sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 class="serif" style="font-size:22px;">Keranjang &amp; Bayar</h3>
+        <button class="btn btn-sm" onclick="closeModal('cart-modal')">Tutup</button>
+      </div>
+      <div id="cart-list"></div>
+      <form id="form-checkout" style="margin-top:14px; border-top:1px solid var(--line); padding-top:12px;">
+        <div class="field"><label>Nama Pemesan</label><input name="name" required placeholder="Nama Anda" /></div>
+        <div class="field"><label>No. WhatsApp</label><input name="phone" required placeholder="0812-xxxx-xxxx" /></div>
+        <div class="field">
+          <label>Metode Pembayaran</label>
+          <select name="pay" id="pay-select">
+            <option value="Tunai">Tunai (Bayar di Kasir)</option>
+            <option value="Transfer">Transfer Bank (BCA / BRI)</option>
+            <option value="QRIS">QRIS Fimura Cafe</option>
+          </select>
+        </div>
+        <div id="pay-info" style="display:none; background:var(--surface-alt); border:1px solid var(--line); border-radius:12px; padding:10px; font-size:12px; margin-bottom:11px;"></div>
+        <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:700; margin:10px 0;">
+          <span>Total Bayar</span><span id="cart-total-txt">Rp 0</span>
+        </div>
+        <button type="submit" class="btn btn-accent btn-full">Konfirmasi Pesanan</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- THERMAL BILL MODAL -->
+  <div class="modal-bg" id="bill-modal">
+    <div class="sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 class="serif" style="font-size:20px;">E-Bill Fimura Cafe</h3>
+        <button class="btn btn-sm" onclick="closeModal('bill-modal')">Tutup</button>
+      </div>
+      <div id="bill-content"></div>
+      <button onclick="window.print()" class="btn btn-solid btn-full" style="margin-top:12px;">Cetak Bill / Simpan PDF</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      cat: 'Semua',
+      linkedRes: '',
+      staff: null, // { name, role: 'admin' | 'kasir' }
+      cart: [],
+      nextOrd: 104,
+      nextRes: 4,
+      menus: [
+        { id: 1, cat: 'Kopi', name: 'Cappuccino Fimura', price: 26000, img: 'https://images.pexels.com/photos/312418/pexels-photo-312418.jpeg?auto=compress&cs=tinysrgb&w=420' },
+        { id: 2, cat: 'Kopi', name: 'Kopi Susu Gula Aren', price: 24000, img: 'https://images.pexels.com/photos/2615323/pexels-photo-2615323.jpeg?auto=compress&cs=tinysrgb&w=420' },
+        { id: 3, cat: 'Kopi', name: 'V60 Single Origin', price: 28000, img: 'https://images.pexels.com/photos/4226806/pexels-photo-4226806.jpeg?auto=compress&cs=tinysrgb&w=420' },
+        { id: 4, cat: 'Non-Kopi', name: 'Matcha Ceremonial', price: 29000, img: 'https://images.pexels.com/photos/8004557/pexels-photo-8004557.jpeg?auto=compress&cs=tinysrgb&w=420' },
+        { id: 5, cat: 'Non-Kopi', name: 'Lychee Tea Sparkle', price: 25000, img: 'https://images.pexels.com/photos/32972524/pexels-photo-32972524.jpeg?auto=compress&cs=tinysrgb&w=420' },
+        { id: 6, cat: 'Makanan', name: 'Nasi Ayam Matah', price: 38000, img: 'https://images.pexels.com/photos/13065185/pexels-photo-13065185.jpeg?auto=compress&cs=tinysrgb&w=420' },
+        { id: 7, cat: 'Makanan', name: 'Beef Rice Bowl', price: 42000, img: 'https://images.pexels.com/photos/13294530/pexels-photo-13294530.jpeg?auto=compress&cs=tinysrgb&w=420' },
+        { id: 8, cat: 'Makanan', name: 'Aglio Olio Beef', price: 39000, img: 'https://images.pexels.com/photos/15094215/pexels-photo-15094215.jpeg?auto=compress&cs=tinysrgb&w=420' },
+        { id: 9, cat: 'Camilan', name: 'Almond Croissant', price: 24000, img: 'https://images.pexels.com/photos/30939474/pexels-photo-30939474.jpeg?auto=compress&cs=tinysrgb&w=420' },
+        { id: 10, cat: 'Camilan', name: 'Truffle Fries', price: 26000, img: 'https://images.pexels.com/photos/30691524/pexels-photo-30691524.jpeg?auto=compress&cs=tinysrgb&w=420' }
+      ],
+      tables: [
+        { id: 'M1', name: 'Meja 01', area: 'Indoor', cap: 2, status: 'Kosong' },
+        { id: 'M2', name: 'Meja 02', area: 'Indoor', cap: 4, status: 'Kosong' },
+        { id: 'M3', name: 'Meja 03', area: 'Indoor', cap: 4, status: 'Terisi' },
+        { id: 'M4', name: 'Meja 04', area: 'Window', cap: 4, status: 'Dipesan' },
+        { id: 'M5', name: 'Meja 05', area: 'Outdoor', cap: 6, status: 'Kosong' },
+        { id: 'M6', name: 'Meja 06', area: 'Meeting', cap: 8, status: 'Kosong' }
+      ],
+      reservations: [
+        { code: 'RSV-001', name: 'Aulya Ramadhani', date: '2026-12-02', time: '18:30', guests: 4, tableId: 'M4', table: 'Meja 04 (Window)', status: 'Disetujui' },
+        { code: 'RSV-002', name: 'Raka Wijaya', date: '2026-12-02', time: '19:00', guests: 6, tableId: '', table: 'Belum ditentukan', status: 'Menunggu' },
+        { code: 'RSV-003', name: 'Budi Santoso', date: '2026-12-02', time: '13:00', guests: 3, tableId: 'M3', table: 'Meja 03 (Indoor)', status: 'Check-in' }
+      ],
+      orders: [
+        { code: 'ORD-102', name: 'Aulya Ramadhani', type: 'Pre-Order (RSV-001)', pay: 'QRIS', payStatus: 'Menunggu Verifikasi', status: 'Diproses', items: [{ name: 'Matcha Ceremonial', qty: 2, price: 29000 }, { name: 'Nasi Ayam Matah', qty: 2, price: 38000 }], total: 134000 },
+        { code: 'ORD-103', name: 'Dimas Pratama', type: 'Takeaway', pay: 'Tunai', payStatus: 'Belum Bayar', status: 'Diterima', items: [{ name: 'Cappuccino Fimura', qty: 1, price: 26000 }], total: 26000 }
+      ]
+    };
+
+    const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    let toastT = null;
+    function showToast(m) {
+      const t = document.getElementById('toast');
+      t.textContent = m; t.classList.add('show');
+      clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+    function badge(s) {
+      const map = { 'Kosong': 'b-green', 'Check-in': 'b-green', 'Siap': 'b-green', 'Lunas': 'b-green', 'Disetujui': 'b-blue', 'Diproses': 'b-blue', 'Menunggu': 'b-amber', 'Dipesan': 'b-amber', 'Diterima': 'b-amber', 'Menunggu Verifikasi': 'b-amber', 'Terisi': 'b-red', 'Batal': 'b-red', 'Ditolak': 'b-red', 'Belum Bayar': 'b-red' };
+      return `<span class="badge ${map[s] || 'b-muted'}">${s}</span>`;
+    }
+
+    function goTab(id) {
+      document.querySelectorAll('.sec').forEach(s => s.classList.toggle('active', s.id === id));
+      document.querySelectorAll('.bn-btn[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderAll();
+    }
+    document.querySelectorAll('.bn-btn[data-tab]').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    document.getElementById('btn-top-cart').onclick = openCart;
+    document.getElementById('float-cart').onclick = openCart;
+    document.getElementById('bn-cart').onclick = openCart;
+
+    function updateCart(id, d) {
+      const i = state.cart.findIndex(c => c.id === id);
+      if (i === -1 && d > 0) state.cart.push({ id, qty: 1 });
+      else if (i !== -1) { state.cart[i].qty += d; if (state.cart[i].qty <= 0) state.cart.splice(i, 1); }
+      renderAll();
+      if (document.getElementById('cart-modal').classList.contains('open')) renderCartModal();
+    }
+
+    function openCart() { renderCartModal(); openModal('cart-modal'); }
+
+    function renderCartModal() {
+      const box = document.getElementById('cart-list');
+      if (!state.cart.length) {
+        box.innerHTML = `<p style="font-size:13px; color:var(--muted);">Keranjang masih kosong.</p>`;
+      } else {
+        box.innerHTML = state.cart.map(c => {
+          const m = state.menus.find(x => x.id === c.id);
+          return `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line);">
+            <div><strong style="font-size:13.5px;">${m.name}</strong><div style="font-size:12px; color:var(--muted);">${rp(m.price)} &times; ${c.qty}</div></div>
+            <div class="qty-mini"><button onclick="updateCart(${m.id},-1)">-</button><strong>${c.qty}</strong><button onclick="updateCart(${m.id},1)">+</button></div>
+          </div>`;
+        }).join('');
+      }
+      const tot = state.cart.reduce((s, c) => s + state.menus.find(m => m.id === c.id).price * c.qty, 0);
+      document.getElementById('cart-total-txt').textContent = rp(tot);
+    }
+
+    document.getElementById('pay-select').addEventListener('change', e => {
+      const box = document.getElementById('pay-info');
+      if (e.target.value === 'Transfer') { box.style.display = 'block'; box.innerHTML = '<strong>Transfer Bank:</strong> BCA 1234-5678-90 a.n. Fimura Cafe'; }
+      else if (e.target.value === 'QRIS') { box.style.display = 'block'; box.innerHTML = '<strong>QRIS Fimura Cafe:</strong> Pindai QRIS lewat GoPay/OVO/Dana/M-Banking.'; }
+      else box.style.display = 'none';
+    });
+
+    document.getElementById('form-checkout').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!state.cart.length) return showToast('Keranjang masih kosong!');
+      const fd = new FormData(e.target);
+      const code = 'ORD-' + state.nextOrd++;
+      const items = state.cart.map(c => { const m = state.menus.find(x => x.id === c.id); return { name: m.name, qty: c.qty, price: m.price }; });
+      const total = items.reduce((s, i) => s + i.qty * i.price, 0);
+      const pay = fd.get('pay');
+      state.orders.unshift({
+        code, name: fd.get('name'),
+        type: state.linkedRes ? `Pre-Order (${state.linkedRes})` : 'Dine-in',
+        pay, payStatus: pay === 'Tunai' ? 'Belum Bayar' : 'Menunggu Verifikasi',
+        status: 'Diterima', items, total
+      });
+      state.cart = []; state.linkedRes = ''; e.target.reset();
+      closeModal('cart-modal');
+      document.getElementById('q-ord').value = code;
+      showToast(`Pesanan ${code} berhasil dibuat!`);
+      goTab('sec-lacak');
+    });
+
+    document.getElementById('form-res').addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const code = 'RSV-' + String(state.nextRes++).padStart(3, '0');
+      state.reservations.unshift({
+        code, name: fd.get('name'), date: fd.get('date'), time: fd.get('time'),
+        guests: Number(fd.get('guests')), tableId: '', table: 'Menunggu persetujuan', status: 'Menunggu'
+      });
+      e.target.reset();
+      document.getElementById('q-res').value = code;
+      showToast(`Reservasi ${code} terkirim!`);
+      goTab('sec-lacak');
+    });
+
+    function showBill(code) {
+      const o = state.orders.find(x => x.code === code);
+      if (!o) return;
+      document.getElementById('bill-content').innerHTML = `
+        <div class="bill-box">
+          <div style="text-align:center;"><strong style="font-size:16px;">FIMURA CAFE</strong><br/>Specialty Coffee &amp; Kitchen</div>
+          <hr class="bill-dash"/>
+          <div class="bill-row"><span>No. Bill</span><strong>${o.code}</strong></div>
+          <div class="bill-row"><span>Pelanggan</span><span>${o.name}</span></div>
+          <div class="bill-row"><span>Layanan</span><span>${o.type}</span></div>
+          <hr class="bill-dash"/>
+          ${o.items.map(i => `<div><strong>${i.name}</strong></div><div class="bill-row"><span>${i.qty} x ${i.price.toLocaleString('id-ID')}</span><span>${(i.qty * i.price).toLocaleString('id-ID')}</span></div>`).join('')}
+          <hr class="bill-dash"/>
+          <div class="bill-row" style="font-size:14px;"><strong>TOTAL</strong><strong>${rp(o.total)}</strong></div>
+          <div class="bill-row"><span>Bayar</span><span>${o.pay} (${o.payStatus})</span></div>
+          <hr class="bill-dash"/>
+          <div style="text-align:center;">Terima kasih telah berkunjung!</div>
+        </div>`;
+      openModal('bill-modal');
+    }
+
+    function renderMenu() {
+      const cats = ['Semua', 'Kopi', 'Non-Kopi', 'Makanan', 'Camilan'];
+      document.getElementById('cat-strip').innerHTML = cats.map(c =>
+        `<button class="chip ${state.cat === c ? 'active' : ''}" onclick="state.cat='${c}'; renderMenu();">${c}</button>`
+      ).join('');
+      const list = state.menus.filter(m => state.cat === 'Semua' || m.cat === state.cat);
+      document.getElementById('menu-list').innerHTML = list.map(m => {
+        const c = state.cart.find(x => x.id === m.id);
+        return `<div class="m-card">
+          <div>
+            <div class="m-img"><img src="${m.img}" alt="${m.name}" loading="lazy"/></div>
+            <div style="margin-top:7px;"><div class="m-cat">${m.cat}</div><div class="m-name serif">${m.name}</div></div>
+          </div>
+          <div class="m-foot">
+            <span class="m-price">${rp(m.price)}</span>
+            ${c ? `<div class="qty-mini"><button onclick="updateCart(${m.id},-1)">-</button><strong>${c.qty}</strong><button onclick="updateCart(${m.id},1)">+</button></div>`
+                : `<button class="btn btn-solid btn-sm" style="padding:5px 10px;" onclick="updateCart(${m.id},1)">+</button>`}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderTables() {
+      const free = state.tables.filter(t => t.status === 'Kosong').length;
+      document.getElementById('free-tbl-badge').textContent = `${free} Kosong`;
+      document.getElementById('tbl-grid').innerHTML = state.tables.map(t =>
+        `<div class="t-tile"><div style="display:flex; justify-content:space-between;"><strong>${t.name}</strong>${badge(t.status)}</div><div style="color:var(--muted); margin-top:4px;">${t.area} &bull; ${t.cap} org</div></div>`
+      ).join('');
+    }
+
+    function renderTrack() {
+      document.getElementById('res-chips').innerHTML = state.reservations.map(r =>
+        `<button class="chip" style="padding:4px 10px; font-size:11px;" onclick="document.getElementById('q-res').value='${r.code}'; renderTrack();">${r.code}</button>`
+      ).join('');
+      const rq = document.getElementById('q-res').value.trim().toUpperCase();
+      const r = state.reservations.find(x => x.code === rq);
+      if (!r) {
+        document.getElementById('res-result').innerHTML = `<p style="font-size:12.5px; color:var(--red-ink);">Kode reservasi tidak ditemukan.</p>`;
+      } else {
+        const steps = ['Menunggu', 'Disetujui', 'Check-in', 'Selesai'];
+        const idx = steps.indexOf(r.status);
+        document.getElementById('res-result').innerHTML = `
+          <div style="background:var(--surface-alt); border:1px solid var(--line); border-radius:14px; padding:12px; font-size:12.5px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;"><strong>${r.code}</strong>${badge(r.status)}</div>
+            <div style="color:var(--muted); margin-top:4px;">${r.name} &bull; ${r.date}, ${r.time} &bull; ${r.guests} org</div>
+            <div style="color:var(--accent); font-weight:700; margin-top:2px;">Meja: ${r.table}</div>
+            ${idx >= 0 ? `<div class="stepper">${steps.map((s, i) => `<div class="step ${i === idx ? 'active' : i < idx ? 'done' : ''}">${i + 1}. ${s}</div>`).join('')}</div>` : ''}
+            ${(r.status === 'Menunggu' || r.status === 'Disetujui') ? `
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+                ${r.status === 'Disetujui' ? `<button class="btn btn-solid btn-sm" onclick="state.linkedRes='${r.code}'; showToast('Pre-Order ${r.code} aktif!'); goTab('sec-menu');">Pre-Order Menu</button>` : ''}
+                <button class="btn btn-danger btn-sm" onclick="cancelRes('${r.code}')">Batalkan</button>
+              </div>` : ''}
+          </div>`;
+      }
+
+      document.getElementById('ord-chips').innerHTML = state.orders.map(o =>
+        `<button class="chip" style="padding:4px 10px; font-size:11px;" onclick="document.getElementById('q-ord').value='${o.code}'; renderTrack();">${o.code}</button>`
+      ).join('');
+      const oq = document.getElementById('q-ord').value.trim().toUpperCase();
+      const o = state.orders.find(x => x.code === oq);
+      if (!o) {
+        document.getElementById('ord-result').innerHTML = `<p style="font-size:12.5px; color:var(--red-ink);">Kode pesanan tidak ditemukan.</p>`;
+      } else {
+        const steps = ['Diterima', 'Diproses', 'Siap', 'Selesai'];
+        const idx = steps.indexOf(o.status);
+        document.getElementById('ord-result').innerHTML = `
+          <div style="background:var(--surface-alt); border:1px solid var(--line); border-radius:14px; padding:12px; font-size:12.5px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;"><strong>${o.code}</strong><div>${badge(o.status)} ${badge(o.payStatus)}</div></div>
+            <div style="color:var(--muted); margin-top:4px;">${o.name} &bull; ${o.pay} &bull; <strong style="color:var(--accent);">${rp(o.total)}</strong></div>
+            <div class="stepper">${steps.map((s, i) => `<div class="step ${i === idx ? 'active' : i < idx ? 'done' : ''}">${i + 1}. ${s}</div>`).join('')}</div>
+            <button class="btn btn-solid btn-sm" onclick="showBill('${o.code}')">Lihat / Cetak Bill</button>
+          </div>`;
+      }
+    }
+
+    function cancelRes(code) {
+      const r = state.reservations.find(x => x.code === code);
+      if (!r) return;
+      r.status = 'Batal';
+      const t = state.tables.find(x => x.id === r.tableId);
+      if (t) t.status = 'Kosong';
+      showToast(`Reservasi ${code} dibatalkan.`);
+      renderAll();
+    }
+
+    function renderAdmin() {
+      const el = document.getElementById('sec-admin');
+      if (!state.staff) {
+        el.innerHTML = `
+          <div class="panel" style="text-align:center; padding:26px 18px;">
+            <span class="eyebrow" style="color:var(--accent);">Area Pengelola</span>
+            <h2 class="sec-title serif">Masuk Dashboard</h2>
+            <p class="sec-sub">Pilih peran staf untuk mencoba perbedaan hak akses Admin dan Kasir di HP.</p>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <button class="btn btn-solid btn-full" onclick="state.staff={name:'Nadia Putri',role:'admin'}; renderAdmin();">Masuk sebagai Admin (Akses Penuh)</button>
+              <button class="btn btn-full" onclick="state.staff={name:'Fajar Nugroho',role:'kasir'}; renderAdmin();">Masuk sebagai Kasir (Operasional)</button>
+            </div>
+          </div>`;
+        return;
+      }
+      const isAdmin = state.staff.role === 'admin';
+      const rev = state.orders.filter(o => o.payStatus === 'Lunas').reduce((s, o) => s + o.total, 0);
+      const freeT = state.tables.filter(t => t.status === 'Kosong');
+      el.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div><strong class="serif" style="font-size:20px;">${state.staff.name}</strong> ${badge(isAdmin ? 'Admin' : 'Kasir')}</div>
+          <button class="btn btn-danger btn-sm" onclick="state.staff=null; renderAdmin();">Keluar</button>
+        </div>
+        ${isAdmin ? `<div class="panel"><strong>Laporan Pendapatan (Khusus Admin)</strong><div class="serif" style="font-size:26px; color:var(--accent); margin-top:4px;">${rp(rev)}</div><div style="font-size:12px; color:var(--muted);">Total pesanan lunas tercatat</div></div>`
+                  : `<div class="panel" style="font-size:12.5px; color:var(--muted);">Mode <strong>Kasir</strong>: Fokus pada verifikasi pesanan, cetak bill, dan Check-in reservasi.</div>`}
+        <div class="panel">
+          <strong class="serif" style="font-size:18px;">Pesanan &amp; Pembayaran</strong>
+          ${state.orders.map(o => `
+            <div style="padding:10px 0; border-bottom:1px solid var(--line); font-size:12.5px;">
+              <div style="display:flex; justify-content:space-between;"><strong>${o.code} — ${o.name}</strong><strong>${rp(o.total)}</strong></div>
+              <div style="margin:4px 0;">${badge(o.status)} ${badge(o.payStatus)} (${o.pay})</div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+                ${o.payStatus !== 'Lunas' ? `<button class="btn btn-accent btn-sm" onclick="verifyPay('${o.code}')">Verifikasi Lunas</button>` : ''}
+                ${o.status !== 'Selesai' ? `<button class="btn btn-solid btn-sm" onclick="nextOrd('${o.code}')">Majukan Status</button>` : ''}
+                <button class="btn btn-sm" onclick="showBill('${o.code}')">Cetak Bill</button>
+              </div>
+            </div>`).join('')}
+        </div>
+        <div class="panel">
+          <strong class="serif" style="font-size:18px;">Reservasi &amp; Check-in</strong>
+          ${state.reservations.map(r => `
+            <div style="padding:10px 0; border-bottom:1px solid var(--line); font-size:12.5px;">
+              <div style="display:flex; justify-content:space-between;"><strong>${r.code} — ${r.name}</strong>${badge(r.status)}</div>
+              <div style="color:var(--muted); margin:3px 0;">${r.time} &bull; ${r.guests} org &bull; ${r.table}</div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+                ${r.status === 'Menunggu' && freeT.length ? `<button class="btn btn-accent btn-sm" onclick="resAct('${r.code}','approve')">Setujui (${freeT[0].name})</button>` : ''}
+                ${r.status === 'Disetujui' ? `<button class="btn btn-solid btn-sm" onclick="resAct('${r.code}','checkin')">Check-in</button>` : ''}
+                ${r.status === 'Check-in' ? `<button class="btn btn-accent btn-sm" onclick="resAct('${r.code}','done')">Selesai (Kosongkan Meja)</button>` : ''}
+              </div>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    function verifyPay(code) {
+      const o = state.orders.find(x => x.code === code);
+      if (o) { o.payStatus = 'Lunas'; showToast(`${code} ditandai Lunas!`); renderAll(); }
+    }
+    function nextOrd(code) {
+      const seq = ['Diterima', 'Diproses', 'Siap', 'Selesai'];
+      const o = state.orders.find(x => x.code === code);
+      if (o && seq.indexOf(o.status) < 3) { o.status = seq[seq.indexOf(o.status) + 1]; showToast(`${code} -> ${o.status}`); renderAll(); }
+    }
+    function resAct(code, op) {
+      const r = state.reservations.find(x => x.code === code);
+      if (!r) return;
+      if (op === 'approve') {
+        const t = state.tables.find(x => x.status === 'Kosong');
+        if (t) { r.status = 'Disetujui'; r.tableId = t.id; r.table = `${t.name} (${t.area})`; t.status = 'Dipesan'; }
+      } else if (op === 'checkin') {
+        r.status = 'Check-in'; const t = state.tables.find(x => x.id === r.tableId); if (t) t.status = 'Terisi';
+      } else if (op === 'done') {
+        r.status = 'Selesai'; const t = state.tables.find(x => x.id === r.tableId); if (t) t.status = 'Kosong';
+      }
+      showToast(`Reservasi ${code} diperbarui!`); renderAll();
+    }
+
+    function renderAll() {
+      const cnt = state.cart.reduce((s, c) => s + c.qty, 0);
+      const tot = state.cart.reduce((s, c) => s + state.menus.find(m => m.id === c.id).price * c.qty, 0);
+      document.getElementById('top-cart-cnt').textContent = cnt;
+      const fc = document.getElementById('float-cart');
+      fc.classList.toggle('hidden', cnt === 0);
+      document.getElementById('fc-left').textContent = `${cnt} item di keranjang`;
+      document.getElementById('fc-right').textContent = `${rp(tot)} • Checkout →`;
+
+      const po = document.getElementById('preorder-pill');
+      po.style.display = state.linkedRes ? 'flex' : 'none';
+      document.getElementById('po-code').textContent = state.linkedRes;
+
+      renderMenu(); renderTables(); renderTrack(); renderAdmin();
+    }
+
+    // OPENING SPLASH + FALLING COFFEE BEANS + PHONE SHAKE
+    setTimeout(() => document.getElementById('splash').classList.add('done'), 700);
+    document.getElementById('res-date').value = new Date().toISOString().split('T')[0];
+
+    const cv = document.getElementById('coffee-canvas');
+    const ctx = cv.getContext('2d');
+    let W = 0, H = 0;
+    const resize = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; };
+    resize(); addEventListener('resize', resize);
+
+    const beans = [];
+    const mkBean = (burst = false) => ({
+      x: Math.random() * W, y: -20 - Math.random() * 120,
+      vx: (Math.random() - 0.5) * (burst ? 5 : 0.7),
+      vy: (burst ? 1.5 : 0.6) + Math.random() * (burst ? 3 : 1),
+      r: 6 + Math.random() * 5, rot: Math.random() * 6, vrot: (Math.random() - 0.5) * 0.06,
+      temp: burst
+    });
+    for (let i = 0; i < 14; i++) beans.push(mkBean(false));
+
+    function shakeCoffee() {
+      const hc = document.getElementById('hero-card');
+      hc.classList.remove('wiggle'); void hc.offsetWidth; hc.classList.add('wiggle');
+      for (let i = 0; i < 18; i++) beans.push(mkBean(true));
+    }
+    setTimeout(shakeCoffee, 780);
+    document.getElementById('btn-shake').onclick = () => { shakeCoffee(); showToast('Biji kopi berjatuhan ✨'); };
+
+    let lastShake = 0;
+    addEventListener('devicemotion', e => {
+      const a = e.accelerationIncludingGravity;
+      if (!a) return;
+      if (Math.abs(a.x || 0) + Math.abs(a.y || 0) + Math.abs(a.z || 0) > 25 && Date.now() - lastShake > 1400) {
+        lastShake = Date.now(); shakeCoffee();
+      }
+    });
+
+    (function loop() {
+      ctx.clearRect(0, 0, W, H);
+      for (let i = beans.length - 1; i >= 0; i--) {
+        const b = beans[i];
+        b.x += b.vx; b.y += b.vy; b.rot += b.vrot;
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.globalAlpha = 0.55;
+        ctx.fillStyle = '#4B2A18'; ctx.beginPath(); ctx.ellipse(0, 0, b.r, b.r * 0.68, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#241209'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-b.r * 0.7, 0); ctx.lineTo(b.r * 0.7, 0); ctx.stroke();
+        ctx.restore();
+        if (b.y > H + 30) { if (b.temp) beans.splice(i, 1); else Object.assign(b, mkBean(false)); }
+      }
+      requestAnimationFrame(loop);
+    })();
+
+    renderAll();
+  </script>
+</body>
+</html>
